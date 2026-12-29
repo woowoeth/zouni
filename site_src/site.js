@@ -24,6 +24,12 @@
   //  zouni_date 出发日期（YYYY-MM-DD，改一条 = 改全站）· zouni_n 人数（“和谁去”给默认值，线路页步进器改它）· zouni_org 出发地（城市名，或 here:纬度,经度）
   //  旧键（zouni_start_<线>、zouni_startt_<线>、zouni_home_date(t)、zouni_n_<线>、zouni_nt_<线>、zouni_home_n(t)、zouni_pick 里的 o / lat / lng / d）第一次打开时并成上面三个，然后删掉
   function zISO(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+  function zMonthName(m){return(m<=10?'一二三四五六七八九十'.charAt(m-1):m===11?'十一':'十二')+'月'}
+  function zLiveMast(){var d=new Date(),y=d.getFullYear(),mn=zMonthName(d.getMonth()+1),sm=document.querySelector('.mast small'),ks,i,t,re=/走你 · \d{4} · [一二三四五六七八九十]+月/;
+    if(sm)sm.textContent=y+' · '+mn;
+    ks=document.querySelectorAll('p.kick');
+    for(i=0;i<ks.length;i++){t=ks[i].textContent;if(re.test(t))ks[i].textContent=t.replace(re,'走你 · '+y+' · '+mn)}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',zLiveMast);else zLiveMast();
   function zDateOk(v){if(!/^\d{4}-\d\d-\d\d$/.test(String(v||'')))return false;var d=new Date(v+'T12:00:00');return!isNaN(d.getTime())&&zISO(d)===v}      // 不是真日期（abc、2026-13-45）一律当没有
   function zLS(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function zLSs(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -513,19 +519,46 @@ var fd=window.zFareDelta?window.zFareDelta():[0,0];p.textContent='¥'+r(Math.max
       var dkd=document.querySelector('.dock>div:first-child');if(dkd){dkd.setAttribute('role','button');dkd.setAttribute('tabindex','0');dkd.setAttribute('aria-label','改出发日期');dkd.addEventListener('click',function(){dtb.click()});dkd.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();dtb.click()}})}      // 底栏的日期价格整块可点：滚到哪里都能改出发日期（2 次点击）
       dtb.addEventListener('click',function(){var b0=dtb.dataset.best?dtb.dataset.best.split(','):null;openPicker({value:dk.value,min:dk.dataset.min||dk.getAttribute('min'),best:b0&&b0.length===2?b0:null,sug:isSugg?dk.value:'',onPick:function(v){dk.value=v;dk.dispatchEvent(new Event('change'))}})});
       dk.addEventListener('change',function(){if(!dk.value)return;isSugg=false;srcTxt='';zDateSet(dk.value);applyStart(dk.value);var d=new Date(dk.value+'T12:00:00'),un=0;[].slice.call(document.querySelectorAll('.pre li')).forEach(function(li){var x=li.querySelector('input[type=checkbox]'),sp=li.querySelector('span');if(x&&x.checked&&sp&&/车票|机票|高铁票|火车票|船票|订票/.test(sp.textContent)){x.checked=false;x.dispatchEvent(new Event('change'));un++}});[].slice.call(document.querySelectorAll('.stays .mk.on')).forEach(function(b){b.click();un++});try{var TK_='zouni_todo_'+me.id,T_=JSON.parse(localStorage.getItem(TK_)||'[]'),T2_=T_.filter(function(k){return!/^go:/.test(k)});if(T2_.length!==T_.length){localStorage.setItem(TK_,JSON.stringify(T2_));un++}}catch(e){}if(un)toast('日期改了，买票订房的勾选已清空')});
+      var liveMin=iso(new Date());
+      if((dk.dataset.min||'')!==liveMin)dk.dataset.min=liveMin;
       var mn=dk.dataset.min||dk.min;
       // 出发日期只有一个说法（zouni_date）：首页或任何一条线改过，所有线路页都按它
       try{var ef_=null,ev_=zDateGet();if(ev_&&ev_>=mn)ef_=[ev_,''];
         if(ef_){isSugg=false;srcTxt=ef_[1];if(ef_[0]!==dk.value)dk.value=ef_[0];applyStart(ef_[0])}}catch(e){}
-      // 页面是静态生成的：没存过日期、默认日期已经过去时，按今天重新给一个——正当季落在“最好的日子”里（下一个周六），否则顺延一年
-      function defStart(v,best){var t=new Date();t.setHours(12,0,0,0);var td=iso(t);if(v>=td)return v;var b=best?best.split(','):null,mons=(art.dataset.mon||'').split(',').filter(Boolean).map(Number),cls=(art.dataset.cl||'').split(',').filter(Boolean).map(function(z){var q=z.split(':');return[+q[0],+q[1]]});
-        function fixMon(c,end){if(!mons.length&&!cls.length)return iso(c);var lo=new Date(t.getTime()+864e5),offs=[0],k,x;for(k=1;k<=12;k++)offs.push(k,-k);   // 有“周一闭馆”的去处：默认日期别让那一天落在周一
-          for(k=0;k<offs.length;k++){x=new Date(c.getTime()+offs[k]*864e5);if(x<lo||(end&&x>end))continue;if(mons.every(function(i){return new Date(x.getTime()+i*864e5).getDay()!==1})&&cls.every(function(z){return new Date(x.getTime()+z[0]*864e5).getDay()!==z[1]}))return iso(x)}return iso(c)}
-        if(b&&b.length===2){var md=td.slice(5),wrap=b[0]>b[1],inside=wrap?(md>=b[0]||md<=b[1]):(md>=b[0]&&md<=b[1]);
-          if(inside){var c=new Date(t.getTime());c.setDate(c.getDate()+(6-c.getDay()+7)%7);if(c-t<2*864e5)c.setDate(c.getDate()+7);
-            var end=new Date((t.getFullYear()+(wrap&&md>=b[0]?1:0))+'-'+b[1]+'T12:00:00');if(c>end)c=new Date(Math.max(t.getTime()+864e5,end.getTime()));return fixMon(c,end)}}
-        var d=new Date(v+'T12:00:00');while(iso(d)<td)d.setFullYear(d.getFullYear()+1);return fixMon(d,null)}
-      try{if(isSugg){var nv0=defStart(dk.value,dtb.dataset.best);if(nv0&&nv0!==dk.value){dk.value=nv0}}}catch(e){}
+      // 页面是静态生成的：访客当天和建站当天不同、或默认日期已经过去时，按今天重算建议出发日（规则同 tools/build_site.py start_date）
+      function defStart(v,best){
+        var t=new Date();t.setHours(12,0,0,0);var td=iso(t),built=art.dataset.built||'';
+        if(v>=td&&(!built||built===td))return v;
+        var b=best?best.split(','):null,mons=(art.dataset.mon||'').split(',').filter(Boolean).map(Number),cls=(art.dataset.cl||'').split(',').filter(Boolean).map(function(z){var q=z.split(':');return[+q[0],+q[1]]});
+        var nDays=+(art.dataset.n0||document.querySelectorAll('.day').length)||1,any=art.dataset.any==='1',stm=+art.dataset.stm||0,std=+art.dataset.std||0;
+        var HOL=[['元旦','2027-01-01','2027-01-03'],['春节','2027-02-04','2027-02-14'],['清明','2027-04-03','2027-04-05'],['五一','2027-05-01','2027-05-05'],['端午','2027-06-09','2027-06-11'],['中秋','2027-09-15','2027-09-17'],['国庆','2027-10-01','2027-10-07'],['元旦','2028-01-01','2028-01-03'],['春节','2028-01-24','2028-02-03'],['清明','2028-04-04','2028-04-06'],['五一','2028-05-01','2028-05-05'],['端午','2028-05-27','2028-05-29'],['国庆','2028-10-01','2028-10-07']];
+        var prepTx=(document.querySelector('.pre:not(.go)')||{textContent:''}).textContent||'';
+        var ownHol=/春节|国庆|五一|中秋|端午|清明/.test(prepTx);
+        function ymd(y,m,d){var last=new Date(y,m,0).getDate();return new Date(y,m-1,Math.min(d,last),12,0,0,0)}
+        function addD(d,n){return new Date(d.getTime()+n*864e5)}
+        function hitHol(c){if(ownHol)return false;var a=iso(c),e=iso(addD(c,nDays-1)),i;for(i=0;i<HOL.length;i++)if(HOL[i][1]<=e&&a<=HOL[i][2])return true;return false}
+        function okDay(c,end){var lo=addD(t,end?2:1);if(c<lo||(end&&c>end))return false;if(!mons.every(function(i){return addD(c,i).getDay()!==1}))return false;if(!cls.every(function(z){return addD(c,z[0]).getDay()!==z[1]}))return false;if(hitHol(c))return false;return true}
+        function fixMon(c,end){var offs=[0],k,x;for(k=1;k<=12;k++)offs.push(k,-k);
+          for(k=0;k<offs.length;k++){x=addD(c,offs[k]);if(okDay(x,end))return iso(x)}
+          if(end){for(k=0;k<offs.length;k++){x=addD(c,offs[k]);if(okDay(x,null))return iso(x)}}
+          return iso(c)}
+        var d,end=null,md0=td.slice(5);
+        if(stm&&std){d=ymd(t.getFullYear(),stm,std);if(iso(d)<td)d=ymd(t.getFullYear()+1,stm,std)}
+        else{d=addD(t,1)}
+        if(any||!b||b.length!==2)d=addD(t,1);
+        else{var wrap=b[0]>b[1],inside=wrap?(md0>=b[0]||md0<=b[1]):(md0>=b[0]&&md0<=b[1]);
+          if(inside){end=new Date((t.getFullYear()+(wrap&&md0>=b[0]?1:0))+'-'+b[1]+'T12:00:00');
+            var cand=new Date(t.getTime());cand.setDate(cand.getDate()+(6-cand.getDay()+7)%7);if(cand-t<2*864e5)cand.setDate(cand.getDate()+7);
+            d=cand<=end?cand:new Date(Math.max(t.getTime()+864e5,end.getTime()))}
+          else{var wlo=new Date(t.getFullYear()+'-'+b[0]+'T12:00:00');if(wlo<t)wlo=new Date((t.getFullYear()+1)+'-'+b[0]+'T12:00:00');
+            var mdd=iso(d).slice(5),din=wrap?(mdd>=b[0]||mdd<=b[1]):(mdd>=b[0]&&mdd<=b[1]);
+            if((wlo-t)/864e5>0&&(wlo-t)/864e5<=30||(!din&&iso(wlo)<iso(d))){var wend=new Date((wlo.getFullYear()+(wrap?1:0))+'-'+b[1]+'T12:00:00');
+              cand=new Date(wlo.getTime());cand.setDate(cand.getDate()+(6-cand.getDay()+7)%7);d=cand<=wend?cand:wlo;end=wend}}}
+        var fm=/(\d+)\s*月\s*(\d+)\s*日到\s*(\d+)\s*月\s*(\d+)\s*日是/.exec(prepTx),fw=null;
+        if(fm){var fa=ymd(t.getFullYear(),+fm[1],+fm[2]);if((fa-t)/864e5>=2)fw=[fa,ymd(t.getFullYear(),+fm[3],+fm[4])]}
+        if(fw){d=new Date(Math.max(fw[0].getTime()-864e5,t.getTime()+864e5));if(addD(d,nDays-1)<fw[1])d=addD(fw[1],1-nDays)}
+        return fixMon(d,end)}
+      try{if(isSugg){var nv0=defStart(dk.value,dtb.dataset.best);if(nv0&&nv0!==dk.value){dk.value=nv0;art.dataset.start=nv0}}}catch(e){}
       applyStart(dk.value);   // 页面一打开就按“现在有几天、是建议日期还是你选的”把日期、天数、底栏写对
       // ——— 加一天：自由活动，或从同一目的地的其他线路挑一天接上；记在本机，可以去掉 ———
       var addB=document.querySelector('.addday .add');
@@ -1212,18 +1245,36 @@ var fd=window.zFareDelta?window.zFareDelta():[0,0];p.textContent='¥'+r(Math.max
   function hLis(rows){var tmp=document.createElement('ol');tmp.innerHTML=rows.map(hLi).join('');return[].slice.call(tmp.children)}
   // ——— 本期：按出发日期和“我有几天”挑；快过季的先放三条，其余有海报的精编线路在前 ———
   var dc=document.querySelector('.dchips');
-  if(dc){var ol=document.querySelector('.now .items'),lis=(function(){if(window.ZHA)hLis(window.ZHA).forEach(function(li){ol.appendChild(li)});return[].slice.call(ol.children)})(),mb=document.querySelector('.moreb'),band='',PG=8,shown=PG,W='日一二三四五六';
+  if(dc){var ol=document.querySelector('.now .items'),built=(document.querySelector('article.home')||{}).dataset&&document.querySelector('article.home').dataset.built||'';
+    function hrefOf(li){return li.getAttribute('data-h')||((li.querySelector('h3 a')||{}).getAttribute('href')||'')}
+    function gatherLis(){var seen={},out=[],secs=document.querySelectorAll('article.home section.toc'),s,nodes,i,h;
+      if(window.ZHA)hLis(window.ZHA).forEach(function(li){ol.appendChild(li)});
+      for(s=0;s<secs.length;s++){nodes=secs[s].querySelectorAll('ol.items > li');
+        for(i=0;i<nodes.length;i++){h=hrefOf(nodes[i]);if(!h||seen[h])continue;seen[h]=1;out.push(nodes[i])}}
+      nodes=document.querySelectorAll('#cvhold > li');
+      for(i=0;i<nodes.length;i++){h=hrefOf(nodes[i]);if(!h||seen[h])continue;seen[h]=1;out.push(nodes[i])}
+      return out}
+    var lis=gatherLis(),mb=document.querySelector('.moreb'),band='',PG=8,shown=PG,W='日一二三四五六';
     var hk=document.querySelector('.hdpk'),hb=document.querySelector('.hdt'),cur=hk?hk.value:'';
     function md(v){return v.slice(5)}
     function inWin(li,m){var a=li.dataset.ws,b=li.dataset.we;if(!a)return false;return a<=b?(m>=a&&m<=b):(m>=a||m<=b)}
     function left(li,v){var d=new Date(v+'T12:00:00'),b=li.dataset.we,y=d.getFullYear(),e=new Date(y+'-'+b+'T12:00:00');if(e<d)e=new Date((y+1)+'-'+b+'T12:00:00');return Math.round((e-d)/864e5)}
     function f2(s){return(+s.slice(0,2))+'/'+(+s.slice(3))}
+    function paintCard(li,mo,isToday){var lf=li.querySelector('.left');if(lf){if(!li.dataset.ws){lf.textContent=''}else{li._l=left(li,cur);lf.className='left'+(li._l<=2?' urgent':'');lf.textContent=li._l<=2?(li._l===0&&isToday?'今天最后一天':'最好到 '+f2(li.dataset.we)):'最好 '+f2(li.dataset.ws)+'–'+f2(li.dataset.we)}}
+      var c=li.querySelector('.c');if(c&&li.dataset.clim){try{var cl=JSON.parse(li.dataset.clim)[mo];if(cl)c.textContent=' · '+cl[0]+'°/'+cl[1]+'°'}catch(e){}}}
+    function fillSec(id,arr,kick,limit,mo,isToday){var sec=document.getElementById(id);if(!sec)return;var box=sec.querySelector('ol.items');if(!box)return;var i,li;
+      arr=arr.slice().sort(function(a,b){return(b.dataset.img-a.dataset.img)||(a.dataset.comp-b.dataset.comp)});
+      if(limit)arr=arr.slice(0,limit);
+      for(i=0;i<arr.length;i++){li=arr[i];box.appendChild(li);li.hidden=false;if(li.querySelector('.num'))li.querySelector('.num').textContent=('0'+(i+1)).slice(-2);
+        var kk=li.querySelector('.k');if(kk){kk.textContent=kick;kk.hidden=kick==='随时'||kick==='正当季'||/月开始/.test(kick)}
+        paintCard(li,mo,isToday)}
+      sec.hidden=!arr.length}
     var CV0=null;
     function show(){var m=md(cur),pool=lis.filter(function(li){return inWin(li,m)});
       pool.forEach(function(li){li._l=left(li,cur)});
       var urg=pool.filter(function(li){return li._l<=14}).sort(function(a,b){return(b.dataset.img-a.dataset.img)||(a._l-b._l)}).slice(0,3);
       var rest=pool.filter(function(li){return urg.indexOf(li)<0}).sort(function(a,b){return(b.dataset.img-a.dataset.img)||(a.dataset.comp-b.dataset.comp)||(a._l-b._l)});
-      var ord=urg.concat(rest),isToday=hk&&cur===(hk.dataset.min||hk.min),cvp=null;
+      var ord=urg.concat(rest),isToday=hk&&cur===(hk.dataset.min||hk.min),cvp=null,stale=!!(built&&zISO(new Date())!==built);
       lis.forEach(function(li){if(li.dataset.cv)delete li.dataset.cv});
       var zo=zOrigin(),nearCv=null,inB=function(li){return!band||li.dataset.band===band};
       // 选了出发地：近的排前面（周末 800 公里内、4–5 天 1500 公里内，国外的往后），远的和国外的排在后面（2026-10-29，原来出发地只影响封面）
@@ -1231,25 +1282,31 @@ var fd=window.zFareDelta?window.zFareDelta():[0,0];p.textContent='¥'+r(Math.max
         var nr=ord.filter(function(li){return li._dd<=lim&&li.dataset.ab!=='1'}).sort(function(a,b){return(a._l<=14?0:1)-(b._l<=14?0:1)||a._dd-b._dd}),fr=ord.filter(function(li){return nr.indexOf(li)<0});ord=nr.concat(fr)}
       if(zo){nearCv=ord.filter(function(li){return li.dataset.src&&li.dataset.lat&&li._l>=7&&(band==='d3'||+li.dataset.n<=5)&&li.dataset.ab!=='1'&&inB(li)}).map(function(li){return{li:li,d:zKm(zo.lat,zo.lng,+li.dataset.lat,+li.dataset.lng)}}).filter(function(x){return x.d>=60&&x.d<=(band==='d3'?4000:800)});nearCv=nearCv.filter(function(x){return x.li.dataset.img==='1'})[0]||nearCv[0]||null}
       if(nearCv){cvp=nearCv.li;cvp._d=nearCv.d;cvp._o=zo.n;cvp.dataset.cv='1';ord=ord.filter(function(li){return li!==cvp})}
-      else if(!isToday||band){cvp=ord.filter(function(li){return li.dataset.src&&li.dataset.img==='1'&&li._l>=7&&inB(li)})[0]||ord.filter(function(li){return li.dataset.src&&li._l>=7&&inB(li)})[0]||ord.filter(function(li){return li.dataset.src&&inB(li)})[0];if(cvp){cvp._d=null;cvp.dataset.cv='1';ord=ord.filter(function(li){return li!==cvp})}}   // 选了“几天”：封面一定是这个天数里的一条（原来选了周末 2–3 天封面还是“四天 670 公里”）
+      else if(!isToday||band||stale){cvp=ord.filter(function(li){return li.dataset.src&&li.dataset.img==='1'&&li._l>=7&&inB(li)})[0]||ord.filter(function(li){return li.dataset.src&&li._l>=7&&inB(li)})[0]||ord.filter(function(li){return li.dataset.src&&inB(li)})[0];if(cvp){cvp._d=null;cvp.dataset.cv='1';ord=ord.filter(function(li){return li!==cvp})}}
       var cnt={'':ord.length,d1:0,d2:0,d3:0};ord.forEach(function(li){cnt[li.dataset.band]++});
       dc.querySelectorAll('button').forEach(function(x){x.textContent=x.textContent.replace(/\s*·?\s*\d+$/,'').replace(/\s+\d+$/,'')+(x.dataset.b?' · ':' ')+cnt[x.dataset.b]});
       var k=0,mo=+m.slice(0,2);lis.forEach(function(li){li.hidden=true});
-      ord.forEach(function(li){ol.appendChild(li);var ok=!band||li.dataset.band===band;if(!ok)return;k++;li.hidden=k>shown;li.querySelector('.num').textContent=('0'+k).slice(-2);
-        var lf=li.querySelector('.left');if(lf){lf.className='left'+(li._l<=2?' urgent':'');lf.textContent=li._l<=2?(li._l===0&&isToday?'今天最后一天':'最好到 '+f2(li.dataset.we)):'最好 '+f2(li.dataset.ws)+'–'+f2(li.dataset.we)}
-        var c=li.querySelector('.c');if(c&&li.dataset.clim){var cl=JSON.parse(li.dataset.clim)[mo];if(cl)c.textContent=' · '+cl[0]+'°/'+cl[1]+'°'}});
+      ord.forEach(function(li){ol.appendChild(li);var ok=!band||li.dataset.band===band;if(!ok)return;k++;li.hidden=k>shown;if(li.querySelector('.num'))li.querySelector('.num').textContent=('0'+k).slice(-2);
+        paintCard(li,mo,isToday)});
       var vis=ord.filter(function(li){return!band||li.dataset.band===band}).length;
       if(mb){var rem=Math.max(0,vis-shown);mb.hidden=rem<=0;mb.textContent='再看 '+Math.min(12,rem)+' 条'+(rem>12?' · 还有 '+(rem-12)+' 条':'')}
       var today=hk&&cur===(hk.dataset.min||hk.min),d=new Date(cur+'T12:00:00');
       // 封面跟着日期换：挑这天正当季、有海报的第一条，封面图、标题、还剩几天、天数价格、当月气温、翻开链接都换
       var cv=cvp;
       if(!CV0){var i0=document.querySelector('.cover img'),k0=document.querySelector('.cv .kick'),h0_=document.querySelector('.cv h2'),c0_=document.querySelectorAll('.cv .chips span'),g0_=document.querySelector('.cv .go');if(i0&&k0&&h0_&&g0_)CV0={src:i0.getAttribute('src'),kick:k0.textContent,h2:h0_.innerHTML,c0:c0_[0]?c0_[0].textContent:'',c1:c0_[1]?c0_[1].textContent:'',href:g0_.getAttribute('href')}}
-      if(CV0&&CV0.dirty&&!(cv&&(!today||cv._d||band))){var i1=document.querySelector('.cover img'),c1_=document.querySelectorAll('.cv .chips span');i1.setAttribute('src',CV0.src);document.querySelector('.cv .kick').textContent=CV0.kick;document.querySelector('.cv h2').innerHTML=CV0.h2;if(c1_[0])c1_[0].textContent=CV0.c0;if(c1_[1])c1_[1].textContent=CV0.c1;document.querySelector('.cv .go').setAttribute('href',CV0.href);CV0.dirty=false}   // 回到没选条件的样子：封面还原成建站时的那一条
-      if(cv&&(!today||cv._d||band)){if(CV0)CV0.dirty=true;var img=document.querySelector('.cover img');if(img)img.src=cv.dataset.src;var tt=cv.dataset.t,ci=tt.indexOf('，'),h2=document.querySelector('.cv h2');if(ci>0&&ci<tt.length-1){h2.textContent=tt.slice(0,ci+1);var sp=document.createElement('span');sp.className='nw';sp.textContent=tt.slice(ci+1);h2.appendChild(sp)}else h2.textContent=tt;
-        document.querySelector('.cv .kick').textContent=cv._d?('从'+cv._o+'过去约 '+cv._d+' 公里 · 正当季 · 最好到 '+f2(cv.dataset.we)):('封面故事 · '+f2(md(cur))+' 出发正当季 · 最好到 '+f2(cv.dataset.we));
+      if(CV0&&CV0.dirty&&!(cv&&(!today||cv._d||band||stale))){var i1=document.querySelector('.cover img'),c1_=document.querySelectorAll('.cv .chips span');i1.setAttribute('src',CV0.src);document.querySelector('.cv .kick').textContent=CV0.kick;document.querySelector('.cv h2').innerHTML=CV0.h2;if(c1_[0])c1_[0].textContent=CV0.c0;if(c1_[1])c1_[1].textContent=CV0.c1;document.querySelector('.cv .go').setAttribute('href',CV0.href);CV0.dirty=false}
+      if(cv&&(!today||cv._d||band||stale)){if(CV0)CV0.dirty=true;var img=document.querySelector('.cover img');if(img)img.src=cv.dataset.src;var tt=cv.dataset.t,ci=tt.indexOf('，'),h2=document.querySelector('.cv h2');if(ci>0&&ci<tt.length-1){h2.textContent=tt.slice(0,ci+1);var sp=document.createElement('span');sp.className='nw';sp.textContent=tt.slice(ci+1);h2.appendChild(sp)}else h2.textContent=tt;
+        document.querySelector('.cv .kick').textContent=cv._d?('从'+cv._o+'过去约 '+cv._d+' 公里 · 正当季 · 最好到 '+f2(cv.dataset.we)):('封面故事 · 正当季 · 最好到 '+f2(cv.dataset.we));
         var cl2=JSON.parse(cv.dataset.clim||'{}')[mo]||['',''],chs=document.querySelectorAll('.cv .chips span');if(chs[0])chs[0].textContent=cv.dataset.n+' 天 · '+cv.dataset.pr+'/人';if(chs[1])chs[1].textContent=mo+' 月 '+cl2[0]+'°C / '+cl2[1]+'°C';
         document.querySelector('.cv .go').href=cv.dataset.h}
-      document.querySelector('.now .nt').textContent=today?'现在去正好':(f2(md(cur))+' 出发正好去');document.querySelector('.now .ns').textContent=vis+' 条'}
+      else if(stale&&CV0){var chs2=document.querySelectorAll('.cv .chips span'),cl3=null;try{cl3=JSON.parse((document.querySelector('.cv')||{}).dataset.clim||'{}')[mo]}catch(e){}
+        if(chs2[1]&&cl3)chs2[1].textContent=mo+' 月 '+cl3[0]+'°C / '+cl3[1]+'°C'}
+      document.querySelector('.now .nt').textContent=today?'现在去正好':(f2(md(cur))+' 出发正好去');document.querySelector('.now .ns').textContent=(band?vis:pool.length)+' 条';
+      var nxtM=((+cur.slice(5,7))%12)+1,nxt=[],any=[],ii,lj,hold=document.getElementById('cvhold');
+      for(ii=0;ii<lis.length;ii++){lj=lis[ii];if(lj===cvp)continue;if(!lj.dataset.ws){any.push(lj);continue}if(inWin(lj,m))continue;if(+((lj.dataset.ws||'').slice(0,2))===nxtM)nxt.push(lj)}
+      fillSec('nextm',nxt,nxtM+' 月开始',5,nxtM,false);fillSec('anytime',any,'随时',6,mo,false);
+      if(hold){var keep={};ord.forEach(function(li){keep[hrefOf(li)]=1});if(cvp)keep[hrefOf(cvp)]=1;
+        for(ii=0;ii<lis.length;ii++){lj=lis[ii];if(keep[hrefOf(lj)])continue;if(lj.parentNode&&lj.parentNode.parentNode&&(lj.parentNode.parentNode.id==='nextm'||lj.parentNode.parentNode.id==='anytime')&&!lj.hidden)continue;lj.hidden=true;hold.appendChild(lj)}}}
     document.addEventListener('zouni:origin',function(){show()});
     function setBand(b,quiet){band=b;shown=PG;saveHS();window.zBand=band;dc.querySelectorAll('button').forEach(function(x){var on=(x.dataset.b||'')===band;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false')});show();if(!quiet)document.dispatchEvent(new Event('zouni:band'))}
     document.addEventListener('zouni:bandset',function(){setBand(window.zBandSet||'',true)});   // 向导里选“几天”= 点这一排（同一个状态，只存一份）
@@ -1261,13 +1318,16 @@ var fd=window.zFareDelta?window.zFareDelta():[0,0];p.textContent='¥'+r(Math.max
     window.zBand=band;
     if(mb)mb.addEventListener('click',function(){shown+=12;saveHS();show()});
     function hlab(v){var d=new Date(v+'T12:00:00');return(v===(hk.dataset.min||hk.min)?'今天 ':'')+(d.getMonth()+1)+'/'+d.getDate()+' 周'+W[d.getDay()]+' 出发'}   // 日期条文字和线路页的“按你选的 M/D 周X 出发”同一个写法
-    if(hk){hb.addEventListener('click',function(){openPicker({value:hk.value,min:hk.dataset.min||hk.min,best:null,onPick:function(v){hk.value=v;hk.dispatchEvent(new Event('change'))}})});
+    if(hk){var live=zISO(new Date());hk.dataset.min=live;if(!cur||cur<live){hk.value=live;cur=live}
+      hb.addEventListener('click',function(){openPicker({value:hk.value,min:hk.dataset.min||hk.min,best:null,onPick:function(v){hk.value=v;hk.dispatchEvent(new Event('change'))}})});
       hk.addEventListener('change',function(){if(!hk.value)return;cur=hk.value;shown=PG;saveHS();zDateSet(cur);hb.querySelector('b').textContent=hlab(cur);show();document.getElementById('now').scrollIntoView()});
-      try{var h0=zDateGet();if(h0&&h0>=(hk.dataset.min||hk.min)){hk.value=h0;cur=h0;hb.querySelector('b').textContent=hlab(h0)}}catch(e){}}
+      try{var h0=zDateGet();if(h0&&h0>=(hk.dataset.min||hk.min)){hk.value=h0;cur=h0}}catch(e){}
+      hb.querySelector('b').textContent=hlab(cur)}
     show();
     // 过季的那批（只给换日期、“替我挑”用）等首页能点了再取：取到后补进列表、重排一次、通知“替我挑”重算
     (function(){var sb=document.querySelector('script[data-b]');if(!sb||!sb.getAttribute('data-b')){document.documentElement.setAttribute('data-hb','1');return}
-      setTimeout(function(){var sc=document.createElement('script');sc.src=sb.getAttribute('data-b');sc.onload=function(){if(window.ZHB){var nl=hLis(window.ZHB);nl.forEach(function(li){ol.appendChild(li)});lis=lis.concat(nl)}document.documentElement.setAttribute('data-hb','1');show();document.dispatchEvent(new Event('zouni:home-data'))};sc.onerror=function(){document.documentElement.setAttribute('data-hb','err')};document.head.appendChild(sc)},0)})()}
+      setTimeout(function(){var sc=document.createElement('script');sc.src=sb.getAttribute('data-b');sc.onload=function(){if(window.ZHB){var seen={},nl=hLis(window.ZHB),i;lis.forEach(function(li){seen[hrefOf(li)]=1});
+          for(i=0;i<nl.length;i++){if(seen[hrefOf(nl[i])])continue;ol.appendChild(nl[i]);lis.push(nl[i])}}document.documentElement.setAttribute('data-hb','1');show();document.dispatchEvent(new Event('zouni:home-data'))};sc.onerror=function(){document.documentElement.setAttribute('data-hb','err')};document.head.appendChild(sc)},0)})()}
   // ——— 路线图点一下放大看（手机上可以拖着看） ———
   document.querySelectorAll('.hmap').forEach(function(f){var svg=f.querySelector('svg');if(!svg)return;if(!f.querySelector('a')){f.setAttribute('role','button');f.setAttribute('tabindex','0')}f.title='点一下放大看';      /* 里面有站名链接的图不当按钮（按钮里套链接读屏进不去）；点图放大照旧 */
     function open(e){if(e.target.closest('a'))return;var m=document.createElement('div');m.className='hmap-zoom';m.innerHTML='<div class="hz-t"><button type="button" class="hz-m" aria-label="缩小">－</button><button type="button" class="hz-p" aria-label="放大">＋</button><button type="button" class="hz-x" aria-label="关闭">×</button></div><div class="hz-b"></div>';m.querySelector('.hz-b').appendChild(svg.cloneNode(true));

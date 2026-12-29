@@ -25,6 +25,7 @@ run map_perf         python3 tests/map_perf.py --target fixture --site "$SITE" -
 run weekday          python3 tests/weekday_check.py "$SITE"
 run memorial         python3 tests/memorial_check.py "$SITE"
 run default_date     python3 tests/default_date_check.py "$SITE"
+run live_date        python3 tests/live_date_check.py "$SITE"       # 访客日期：刊头月份、今天、三个季节栏、封面气温、三亚默认出发日（固定 2026-12-29 / 2027-04-15）
 run follow2          python3 tests/follow2_check.py "$SITE"
 run a_batch3         python3 tests/a_batch3_check.py "$SITE"
 run less_is_more     python3 tests/less_is_more_check.py "$SITE"
