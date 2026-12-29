@@ -16729,7 +16729,8 @@ def trip_page(rid):
             _ret = f'回：第 {n} 天 {_dm[-1][0]} ' + (f'从{_rn}出发，' if _rn else '出发，') + _rs + '。'
     _canon = f'/trip/{t["covered_by"]}/' if t.get('covered_by') in ROUTES and t.get('covered_by') != rid else None      # 被完整覆盖的线：页面保留，canonical 指向覆盖它的那条
     dock = f'<div class="dock"><div><b>建议 {md(dates[0])} 出发 · {n} 天</b><small>2 人 · 每人 {E(price_k(price))}</small></div><button type="button" class="fav" data-id="{rid}" data-label="{E(r.get("label"))}" data-title="{E(r["title"])}">{FAV_ICON}<span>收进行程</span></button></div>'
-    body = (f'<article class="trip" data-app="{app}" data-id="{rid}" data-dest="{E(np_it(rid).get("dest") or t.get("dest") or "")}" data-sv="{_sv}" data-lg="{1 if is_long(rid) else 0}" data-n0="{n}" data-mon="{",".join(str(x) for x in mon_days(r))}" data-start="{dates[0].isoformat()}" data-cl="{",".join(f"{i}:{(wd + 1) % 7}" for i, wd in fclosed_days(r))}" data-label="{E(r.get("label"))}" data-title="{E(r["title"])}">{hero(r, back, True)}{glance}'
+    _st0 = r.get('start') or [TODAY.year, TODAY.month - 1, TODAY.day]
+    body = (f'<article class="trip" data-app="{app}" data-id="{rid}" data-dest="{E(np_it(rid).get("dest") or t.get("dest") or "")}" data-sv="{_sv}" data-lg="{1 if is_long(rid) else 0}" data-n0="{n}" data-mon="{",".join(str(x) for x in mon_days(r))}" data-start="{dates[0].isoformat()}" data-cl="{",".join(f"{i}:{(wd + 1) % 7}" for i, wd in fclosed_days(r))}" data-built="{TODAY.isoformat()}" data-any="{1 if t.get("anytime") or not s0 else 0}" data-stm="{_st0[1] + 1}" data-std="{_st0[2]}" data-label="{E(r.get("label"))}" data-title="{E(r["title"])}">{hero(r, back, True)}{glance}'
             + (f'<section class="pre go" data-go=\'{E(json.dumps(_g, ensure_ascii=False))}\'><h2>{"怎么去、怎么回" if _ret else "怎么去"}</h2><ul><li class="tip gw"><span>{E(go_text(_g))}。'
                + (f'第一天 {E(_g["first"])} 开始。' if _g['first'] and _g['first'] >= '12:00' else (f'第一天 {E(_g["first"])} 就开始，最好头天晚上到。' if _g['first'] else '')) + (E(_ret) if _ret else '') + '</span></li>'
 
@@ -17292,6 +17293,7 @@ def home_page():
     others = [x for x in ROUTE_IDS if TRIP_OF_ROUTE.get(x) and window(TRIP_OF_ROUTE[x]) and x not in order and x != cover]
     _kick = lambda rid: '小众' if '小众' in (TRIP_OF_ROUTE[rid].get('tags') or []) else '正当季'
     toc = ''.join(item(i + 1, rid, _kick(rid), hide=False, mo=m) for i, rid in enumerate(order[:8]))      # 首屏只放 8 张的 HTML；其余是数据（assets/home-a.js、home-b.js），手机上读到后补成同样的 <li>
+    cover_hold = item(0, cover, _kick(cover), hide=True, mo=m)      # 封面那一条不在「现在去正好」列表里；换季后网页要能把它补回列表、也能另选封面
     for i, rid in enumerate(order):
         if i >= 8: item(i + 1, rid, _kick(rid), hide=True, mo=m, sink=HOME_A)
     for rid in others: item(0, rid, '小众' if '小众' in (TRIP_OF_ROUTE[rid].get('tags') or []) else '过季', hide=True, mo=m, sink=HOME_B)   # 这些不在最好的日子里：只给按月份筛选用，不能写“正当季”
@@ -17304,23 +17306,30 @@ def home_page():
     anyt = sorted([x for x in ROUTE_IDS if TRIP_OF_ROUTE.get(x) and TRIP_OF_ROUTE[x].get('anytime')], key=lambda x: (0 if ROUTES[x].get('img') else 1, 0 if not ROUTES[x].get('compiled') else 1))
     aitems = ''.join(item(i + 1, rid, '随时') for i, rid in enumerate(anyt[:6])).replace('<span class="left">四季都能去</span>', '')      # 2026-11-12 减法：这一栏标题就是“什么时候去都行”，卡片上不再每张重复；“正当季 / N 月开始 / 随时”同理不显示（留在 HTML 里给“替我挑”打分读），只有“小众”显示
     c0 = clim(dc); dl0 = days_left(tc)
+    _cwb = window(tc) or ['', '']
     datebar = (f'<div class="datebar"><button type="button" class="hdt" aria-label="改出发日期"><b>今天 {TODAY.month}/{TODAY.day} 周{"一二三四五六日"[TODAY.weekday()]} 出发</b><i>改日期</i></button><input type="hidden" class="hdpk" data-min="{TODAY.isoformat()}" value="{TODAY.isoformat()}"></div>')
-    body = (f'<article class="home"><div class="cover">{f"<img src=/img/{cimg}.svg alt=>" if cimg else ""}'
+    # 刊头月份、日期条：HTML 仍写建站当天（没 JS / 搜索引擎看这一份）；节点一出现就改成访客当天，避免先画出过期月份再跳
+    body = (f'<article class="home" data-built="{TODAY.isoformat()}"><div class="cover">{f"<img src=/img/{cimg}.svg alt=>" if cimg else ""}'
             f'<div class="mast"><div><h1>走你</h1><small>{TODAY.year} · {mname}</small><p class="tagline">按季节挑地方，按天排好每一站</p></div><button type="button" class="minebtn">{FAV_ICON}<span>我的行程</span></button></div>'
-            f'<div class="cv"><span class="kick">封面故事 · 正当季{((" · 今天最后一天" if dl0 == 0 else " · 最好到 " + _end_txt(tc))) if dl0 is not None else ""}</span><a class="go" href="/trip/{cover}/"><h2>{tsplit(r["title"])}</h2></a><div class="chips"><span>{len(r["days"])} 天 · {E(price_k(r.get("price")))}/人</span><span>{m} 月 {c0[0]}°C / {c0[1]}°C</span></div></div></div>'
+            '<script>(function(){var d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,sm=document.querySelector(".mast small");if(sm)sm.textContent=y+" · "+(m<=10?"一二三四五六七八九十".charAt(m-1)+"月":(m===11?"十一月":"十二月"))})();</script>'
+            f'<div class="cv" data-h="/trip/{cover}/" data-ws="{_cwb[0]}" data-we="{_cwb[1]}" data-img="{1 if _has_poster(cover) else 0}" data-comp="{1 if r.get("compiled") else 0}" data-clim=\'{E(json.dumps(dc.get("climate") or {}))}\' data-n="{len(r["days"])}" data-pr="{E(price_k(r.get("price")))}" data-src="/img/{cimg}.svg" data-t="{E(r["title"])}" data-any="{1 if tc.get("anytime") else 0}" data-band="{("d1" if len(r["days"]) <= 3 else "d2" if len(r["days"]) <= 5 else "d3")}"><span class="kick">封面故事 · 正当季{((" · 今天最后一天" if dl0 == 0 else " · 最好到 " + _end_txt(tc))) if dl0 is not None else ""}</span><a class="go" href="/trip/{cover}/"><h2>{tsplit(r["title"])}</h2></a><div class="chips"><span>{len(r["days"])} 天 · {E(price_k(r.get("price")))}/人</span><span>{m} 月 {c0[0]}°C / {c0[1]}°C</span></div></div></div>'
+
             f'<form class="hsearch" action="/where/" method="get" role="search"><input type="search" name="q" placeholder="搜地名、行程，如 川藏" aria-label="搜地名、景点或行程" enterkeyhint="search" autocomplete="off"></form>'
             f'<nav class="chan2" aria-label="频道"><a href="/where/"><b>走哪儿</b><small>按月份挑国内外</small></a><a href="/pian/"><b>跟片走</b><small>舌尖、国宝、航拍</small></a><a href="/follow/"><b>跟谁走</b><small>苏轼、玄奘、郑和</small></a><a href="/long/"><b>长线自驾</b><small>{LONG_MIN_DAYS} 天以上的自驾路</small></a></nav>'
-            f'<section class="toc now" id="now"><div class="nowh"><h2><span class="nt">现在去正好</span><small class="ns">{len(order) + 1} 条</small></h2>{datebar}</div>{chips}<ol class="items">{toc}</ol>'
+            f'<section class="toc now" id="now"><div class="nowh"><h2><span class="nt">现在去正好</span><small class="ns">{len(order) + 1} 条</small></h2>{datebar}</div>'
+            '<script>(function(){var d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),w="日一二三四五六".charAt(d.getDay()),b=document.querySelector(".hdt b"),hk=document.querySelector(".hdpk"),iso=y+"-"+(m<10?"0":"")+m+"-"+(day<10?"0":"")+day;if(hk){hk.setAttribute("data-min",iso);if(!hk.value||hk.value<iso)hk.value=iso}if(b&&hk&&hk.value===iso)b.textContent="今天 "+m+"/"+day+" 周"+w+" 出发"})();</script>'
+            f'{chips}<ol class="items">{toc}</ol>'
             f'{("<button type=button class=moreb>再看 8 条</button>") if len(order) > 8 else ""}</section>'
-            + (f'<section class="toc"><h2>下个月正好</h2><ol class="items">{nitems}</ol></section>' if nitems else '')
-            + (f'<section class="toc"><h2>什么时候去都行</h2><ol class="items">{aitems}</ol></section>' if aitems else '')
-            + '</article>'
+            + (f'<section class="toc" id="nextm"><h2>下个月正好</h2><ol class="items">{nitems}</ol></section>' if nitems else '<section class="toc" id="nextm" hidden><h2>下个月正好</h2><ol class="items"></ol></section>')
+            + (f'<section class="toc" id="anytime"><h2>什么时候去都行</h2><ol class="items">{aitems}</ol></section>' if aitems else '<section class="toc" id="anytime" hidden><h2>什么时候去都行</h2><ol class="items"></ol></section>')
+            + f'<ol hidden id="cvhold">{cover_hold}</ol></article>'
             '<script>(function(){var m=location.hash.match(/#trip=(\\w+)/);if(m){location.replace("/trip/"+m[1]+"/");}})();</script>')
     ld = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': SITE, 'url': BASE + '/', 'inLanguage': 'zh-CN', 'description': '按季节挑目的地，按天排好每一站：几点出发、怎么去、吃什么、住哪。'}
     # 列表第 9 条起：数据文件（defer 在 site.js 前面，读到后拼成 <li>）；B 组（过季的）等首页就绪后再取
     cl_ = {}
     for row_ in HOME_A + HOME_B:
         if row_[9] not in cl_: cl_[row_[9]] = json.dumps((DEST.get(row_[9], {}).get('climate') or {}), ensure_ascii=False, separators=(',', ':'))
+    if tc.get('dest') and tc['dest'] not in cl_: cl_[tc['dest']] = json.dumps((DEST.get(tc['dest'], {}).get('climate') or {}), ensure_ascii=False, separators=(',', ':'))
     _jd = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'))
     _a = 'window.ZHC=' + _jd(cl_) + ';window.ZHA=' + _jd(HOME_A) + ';\n'; _b = 'window.ZHB=' + _jd(HOME_B) + ';\n'
     open(os.path.join(OUT, 'assets', 'home-a.js'), 'w', encoding='utf-8').write(_a); open(os.path.join(OUT, 'assets', 'home-b.js'), 'w', encoding='utf-8').write(_b)
